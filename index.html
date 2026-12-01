@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#101322" />
+  <title id="dynamic-title">Arquipélago das Lendas — Ilhas RPG</title>
+  <link id="dynamic-favicon" rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='85'>🏝️</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="platform-unknown">
+  <div id="app">
+    <!-- TELA 1: MAPA CIRCULAR DE ILHAS RPG -->
+    <section id="map-screen" class="screen active" aria-label="Mapa das Ilhas RPG">
+      <header class="top-hud">
+        <div class="brand-box">
+          <h1 id="site-name">ARQUIPÉLAGO DAS LENDAS</h1>
+          <p class="intro-summary">
+            Toque numa ilha para ver quem está lá, ouvir o resumo da personalidade e entrar. Cada ilha tem trilha suave, roupas, itens, jogos e voz grave.
+          </p>
+        </div>
+        <div class="platform-pill" id="platform-badge">Detectando sistema...</div>
+      </header>
+
+      <main class=" archipelago-stage">
+        <div class="orbit-ring" id="islands-orbit"></div>
+
+        <!-- BALÃO DE PRÉ-SELEÇÃO AO TOCAR NA ILHA -->
+        <aside id="island-preview-card" class="preview-card hidden" aria-live="polite">
+          <div class="preview-header">
+            <span id="preview-badge" class="preview-badge">ILHA</span>
+            <h2 id="preview-title">Personagem</h2>
+          </div>
+          <p id="preview-typed-text" class="typed-text"></p>
+          <div id="preview-about-box" class="about-box hidden"></div>
+          <div class="preview-actions">
+            <button id="btn-play-island" class="btn btn-primary" type="button">▶ Dar Play</button>
+            <button id="btn-about-island" class="btn btn-secondary" type="button">📖 Ver Sobre</button>
+            <button id="btn-next-island" class="btn btn-ghost" type="button">➡ Próximo</button>
+          </div>
+        </aside>
+      </main>
+    </section>
+
+    <!-- TELA 2: DENTRO DA ILHA DO PERSONAGEM -->
+    <section id="island-screen" class="screen" aria-label="Cenário do Personagem">
+      <header class="island-topbar">
+        <button id="btn-back-map" class="btn btn-small" type="button">🗺️ Mapa</button>
+        <div class="active-char-pill">
+          <span id="active-char-avatar" class="mini-avatar">⚡</span>
+          <span id="active-char-name">Personagem</span>
+        </div>
+        <div class="top-right-tools">
+          <button id="btn-toggle-bgm" class="btn btn-small" type="button" title="Trilha sonora suave">🎵 Som</button>
+          <button id="btn-open-skins" class="btn btn-small" type="button" title="Trocar roupa/skin">👕 Roupas</button>
+          <button id="btn-open-games" class="btn btn-small btn-accent" type="button" title="Mini-jogos e Jogo de Palavras">🎮 Jogos</button>
+        </div>
+      </header>
+
+      <!-- PALCO VIVO COM ANIMAÇÕES, TOQUE E ITENS DO CENÁRIO -->
+      <div id="stage-canvas" class="stage-canvas">
+        <div id="stage-sky-fx" class="sky-fx"></div>
+
+        <!-- ÁRVORE DE FRUTOS MÍSTICOS (ATIVA NO PARAÍSO DO ANJINHO & DIABINHO) -->
+        <div id="paradise-tree" class="paradise-tree hidden" title="Árvore de Frutos Místicos">
+          <div class="tree-canopy">✨🌳✨</div>
+          <button id="btn-pick-fruit" class="fruit-btn" type="button">🍎 Fruto Místico</button>
+        </div>
+
+        <!-- ÁREA DOS PERSONAGENS NO PALCO -->
+        <div id="characters-rig" class="characters-rig">
+          <!-- Personagem principal -->
+          <div id="hero-actor" class="actor hero-actor" role="button" tabindex="0" aria-label="Tocar no personagem">
+            <div id="gojo-barrier" class="gojo-barrier hidden"></div>
+            <div id="stun-stars" class="stun-stars hidden">💫⭐💫</div>
+            <div id="hero-sprite" class="sprite">
+              <span class="sprite-emoji" id="hero-emoji">😎</span>
+              <span class="sprite-outfit" id="hero-outfit">Padrão</span>
+            </div>
+            <div class="actor-shadow"></div>
+          </div>
+
+          <!-- Segundo personagem usado quando há dupla na mesma tela (Anjinho e Diabinho) -->
+          <div id="rival-actor" class="actor rival-actor hidden" role="button" tabindex="0" aria-label="Tocar no rival">
+            <div id="rival-sprite" class="sprite">
+              <span class="sprite-emoji" id="rival-emoji">😈</span>
+              <span class="sprite-outfit" id="rival-outfit">Tentador</span>
+            </div>
+            <div class="actor-shadow"></div>
+          </div>
+        </div>
+
+        <!-- ITENS INTERATIVOS DO CENÁRIO PARA PEGAR E DAR -->
+        <div id="scene-items-tray" class="items-tray" aria-label="Itens do cenário"></div>
+      </div>
+
+      <!-- ÁREA DE FALA, DOWNLOAD MEGA FÁCIL DE ÁUDIO E VOZ-PRA-TEXTO -->
+      <section class="dialogue-dock">
+        <div class="speech-panel">
+          <div id="speech-output" class="speech-output">
+            Toque na tela, entregue um item ou mande uma pergunta para começar.
+          </div>
+
+          <!-- BOTÃO SUPER ACESSÍVEL PARA BAIXAR O ÁUDIO -->
+          <button id="btn-download-audio" class="btn-download-mega" type="button" aria-label="Baixar áudio da voz do personagem">
+            <span class="dl-icon">⬇️</span>
+            <span class="dl-label">BAIXAR ÁUDIO DA VOZ</span>
+            <span id="audio-status-tag" class="dl-sub">Pronto</span>
+          </button>
+        </div>
+
+        <form id="chat-form" class="chat-input-row">
+          <button id="btn-mic" class="btn-mic" type="button" title="Falar por voz (áudio-pra-texto)">🎤</button>
+          <input
+            id="user-message-input"
+            type="text"
+            placeholder="Pergunte algo ou provoque..."
+            autocomplete="off"
+          />
+          <button id="btn-send" class="btn btn-primary btn-send" type="submit">Enviar</button>
+        </form>
+      </section>
+    </section>
+
+    <!-- MODAL / GAVETA DE ROUPAS & SKINS -->
+    <div id="skins-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="skins-title">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="skins-title">Guarda-Roupa / Skins</h2>
+          <button class="btn-close" data-close="skins-modal" type="button">✕</button>
+        </div>
+        <div id="skins-list" class="modal-grid"></div>
+      </div>
+    </div>
+
+    <!-- MODAL / CENTRAL DE JOGOS (JOGO DE PALAVRAS EM PARES + 3+ JOGOS POR PERSONAGEM) -->
+    <div id="games-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="games-title">
+      <div class="modal-card modal-card-wide">
+        <div class="modal-head">
+          <h2 id="games-title">Jogos da Ilha</h2>
+          <button class="btn-close" data-close="games-modal" type="button">✕</button>
+        </div>
+
+        <div class="game-tabs">
+          <button id="tab-word-duel" class="tab-btn active" type="button">🔮 Palavras em Pares</button>
+          <button id="tab-char-games" class="tab-btn" type="button">🕹️ 3+ Jogos do Personagem</button>
+        </div>
+
+        <!-- ABA 1: JOGO DE ASSOCIAÇÃO POR PARES (ESTILO AKINATOR) -->
+        <div id="word-duel-panel" class="game-panel">
+          <p class="game-hint">
+            Pense numa palavra (ex.: <strong>hambúrguer</strong>). Escolha entre os dois pares que mais combinam até o personagem acertar!
+          </p>
+          <div id="duel-comment" class="duel-comment"></div>
+          <div id="duel-pair-buttons" class="pair-buttons"></div>
+          <div class="duel-footer">
+            <span id="duel-step-label">Rodada 1</span>
+            <button id="btn-reset-duel" class="btn btn-small" type="button">🔄 Reiniciar Palavra</button>
+          </div>
+        </div>
+
+        <!-- ABA 2: OS 3+ MINI-JOGOS ESPECÍFICOS DO PERSONAGEM -->
+        <div id="char-games-panel" class="game-panel hidden">
+          <div id="char-game-selector" class="mini-game-pills"></div>
+          <div id="minigame-arena" class="minigame-arena"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
