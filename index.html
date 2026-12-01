@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nox.AI — Mundo &amp; Personagens</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="theme-default">
+  <div id="app" class="nox-shell">
+    <header class="nox-topbar">
+      <div class="brand-block">
+        <span class="brand-badge">NOX.AI</span>
+        <div>
+          <h1 class="brand-title">Mundo Interativo</h1>
+          <p class="brand-sub" id="status-sub">Escolha um personagem para entrar no mundo</p>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span>Créditos</span>
+          <strong id="credits-value">0</strong>
+        </div>
+        <div class="hud-pill hud-logs">
+          <span>logs.ai</span>
+          <strong id="logs-status">Pronto</strong>
+        </div>
+      </div>
+    </header>
+
+    <main class="nox-main">
+      <!-- Área do Mapa / Cenário -->
+      <section class="panel map-panel" id="map-panel">
+        <div class="panel-header">
+          <h2>Mapa &amp; Cenários</h2>
+          <span class="hint-text">1º clique: prévia · 2º clique: entrar no mundo</span>
+        </div>
+
+        <div class="map-stage" id="map-stage">
+          <div class="map-backdrop" id="map-backdrop"></div>
+
+          <!-- Pontos / Vilas iniciais -->
+          <button class="map-node" data-char="gojo" data-label="Ilha Dupla — Domínio &amp; Deboche">
+            <span class="node-dot"></span>
+            <span class="node-title">Domínio do Gojo</span>
+          </button>
+
+          <button class="map-node" data-char="sukuna" data-label="Ilha Dupla — Pressão &amp; Domínio">
+            <span class="node-dot"></span>
+            <span class="node-title">Trono do Sukuna</span>
+          </button>
+
+          <button class="map-node" data-char="pica-pau" data-label="Vila Caos — Cartunesco &amp; Imprevisível">
+            <span class="node-dot"></span>
+            <span class="node-title">Caos do Pica-Pau</span>
+          </button>
+
+          <!-- Bonequinho móvel na prévia/mapa -->
+          <div class="map-walker" id="map-walker" aria-hidden="true"></div>
+        </div>
+
+        <div class="preview-bar" id="preview-bar">
+          <span id="preview-text">Nenhum ponto selecionado ainda.</span>
+          <button type="button" class="btn-primary" id="enter-world-btn" disabled>
+            Entrar no Mundo
+          </button>
+        </div>
+      </section>
+
+      <!-- Palco do Personagem, Conversa e Árvore de Jogos -->
+      <section class="panel stage-panel" id="stage-panel">
+        <div class="char-switcher" id="char-switcher"></div>
+
+        <div class="character-arena" id="character-arena">
+          <div class="sprite-slot" id="sprite-slot"></div>
+          <div class="char-meta">
+            <span class="char-role" id="char-role">Aguardando seleção</span>
+            <h2 class="char-name" id="char-name">Nox.AI</h2>
+            <p class="char-desc" id="char-desc">
+              Selecione o Gojo, o Sukuna ou o Pica-Pau para ver o visual, a estética e iniciar a interação.
+            </p>
+            <ul class="char-traits" id="char-traits"></ul>
+          </div>
+        </div>
+
+        <!-- Abas internas: Conversa e Árvore de Jogos -->
+        <div class="mode-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="chat-view">Conversa</button>
+          <button type="button" class="tab-btn" data-tab="games-view">Árvore de Jogos</button>
+        </div>
+
+        <div class="tab-content active" id="chat-view">
+          <div class="chat-feed" id="chat-feed">
+            <div class="msg msg-system">
+              Mundo pronto. Escolha um personagem para conversar com liberdade de resposta e acolhimento real quando precisar.
+            </div>
+          </div>
+          <form class="chat-form" id="chat-form">
+            <input
+              type="text"
+              id="chat-input"
+              placeholder="Digite sua mensagem..."
+              autocomplete="off"
+            />
+            <button type="submit" class="btn-primary">Enviar</button>
+          </form>
+        </div>
+
+        <div class="tab-content" id="games-view">
+          <div class="game-tree-header">
+            <h3>Árvore de Jogos</h3>
+            <p>Escolha um ramo de cartas para testar pontuação de créditos e reação do personagem.</p>
+          </div>
+          <div class="game-tree-grid" id="game-tree-grid">
+            <button type="button" class="game-card" data-game="duelo-cartas">
+              <span class="game-tag">Nível 1 · Cartas</span>
+              <strong>Duelo de Cartas</strong>
+              <small>Vitória dá créditos · Derrota cobra sem filtro</small>
+            </button>
+            <button type="button" class="game-card" data-game="blefe-alto">
+              <span class="game-tag">Nível 2 · Risco</span>
+              <strong>Blefe de Alta Aposta</strong>
+              <small>Mais pressão e resposta direta do personagem</small>
+            </button>
+            <button type="button" class="game-card" data-game="desafio-mestre">
+              <span class="game-tag">Nível 3 · Domínio</span>
+              <strong>Mesa do Mestre</strong>
+              <small>Teste final de leitura e frieza</small>
+            </button>
+          </div>
+          <div class="game-result-box" id="game-result-box">
+            Selecione um jogo na árvore acima para jogar uma rodada.
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { gojoCharacter } from './js/characters/gojo.js';
+    import { sukunaCharacter } from './js/characters/sukuna.js';
+    import { picaPauCharacter } from './js/characters/picaPau.js';
+
+    const characters = {
+      [gojoCharacter.id]: gojoCharacter,
+      [sukunaCharacter.id]: sukunaCharacter,
+      [picaPauCharacter.id]: picaPauCharacter
+    };
+
+    const state = {
+      activeCharId: 'gojo',
+      previewCharId: null,
+      credits: 0,
+      logs: []
+    };
+
+    const els = {
+      body: document.body,
+      switcher: document.getElementById('char-switcher'),
+      spriteSlot: document.getElementById('sprite-slot'),
+      mapWalker: document.getElementById('map-walker'),
+      mapStage: document.getElementById('map-stage'),
+      charName: document.getElementById('char-name'),
+      charRole: document.getElementById('char-role'),
