@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nox.AI — Mundo Interativo &amp; Personagens</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    /* Refinamentos visuais integrados para dar profundidade, brilho e interatividade ao mapa e ao palco */
+    .map-stage-pro {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      min-height: 360px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.55),
+        inset 0 0 55px rgba(4, 12, 24, 0.65);
+      background: #133146;
+      user-select: none;
+    }
+
+    .world-map-pro {
+      width: 100%;
+      height: 100%;
+      display: block;
+      transition: filter 0.45s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .map-stage-pro.has-preview .world-map-pro {
+      filter: brightness(0.54) saturate(0.78) contrast(1.06);
+      transform: scale(1.02);
+    }
+
+    .route-dash {
+      stroke-dasharray: 6 6;
+      animation: dashFlow 18s linear infinite;
+    }
+
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -180;
+      }
+    }
+
+    .sea-wave {
+      animation: waveDrift 5s ease-in-out infinite alternate;
+    }
+
+    @keyframes waveDrift {
+      from {
+        transform: translateX(-4px);
+      }
+      to {
+        transform: translateX(5px);
+      }
+    }
+
+    .lava-pulse {
+      animation: lavaGlow 2.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes lavaGlow {
+      from {
+        opacity: 0.78;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    .region-title-svg {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-anchor: middle;
+      pointer-events: none;
+      paint-order: stroke;
+      stroke: rgba(10, 15, 25, 0.65);
+      stroke-width: 3px;
+      stroke-linejoin: round;
+      fill: #f8fafc;
+    }
+
+    .map-pin-pro {
+      position: absolute;
+      z-index: 6;
+      transform: translate(-50%, -50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      background: rgba(10, 17, 30, 0.88);
+      color: #f8fafc;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+      transition:
+        transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.3s ease,
+        background 0.25s ease,
+        border-color 0.25s ease,
+        box-shadow 0.25s ease;
+    }
+
+    .map-pin-pro:hover {
+      transform: translate(-50%, -56%) scale(1.07);
+      border-color: var(--theme-primary, #38bdf8);
+      box-shadow: 0 10px 26px rgba(56, 189, 248, 0.35);
+    }
+
+    .map-stage-pro.has-preview .map-pin-pro:not(.is-preview) {
+      opacity: 0.32;
+      transform: translate(-50%, -50%) scale(0.92);
+    }
+
+    .map-pin-pro.is-preview {
+      opacity: 1 !important;
+      transform: translate(-50%, -58%) scale(1.1);
+      background: var(--theme-primary, #38bdf8);
+      color: #06101c;
+      border-color: #ffffff;
+      box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.18), 0 12px 26px rgba(0, 0, 0, 0.5);
+    }
+
+    .pin-beacon {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #fb7185;
+      box-shadow: 0 0 10px #fb7185;
+      flex-shrink: 0;
+    }
+
+    .map-pin-pro.is-preview .pin-beacon {
+      background: #06101c;
+      box-shadow: none;
+    }
+
+    .map-walker-pro {
+      position: absolute;
+      z-index: 8;
+      width: 68px;
+      height: 80px;
+      transform: translate(-50%, -100%);
+      opacity: 0;
+      pointer-events: none;
+      filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.65));
+      transition:
+        left 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        top 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.25s ease;
+    }
+
+    .map-walker-pro.visible {
+      opacity: 1;
+      animation: walkerBob 0.75s ease-in-out infinite;
+    }
+
+    @keyframes walkerBob {
+      0%, 100% {
+        transform: translate(-50%, -100%) translateY(0px);
+      }
+      50% {
+        transform: translate(-50%, -100%) translateY(-5px);
+      }
+    }
+
+    .map-tooltip {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      z-index: 7;
+      max-width: 320px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: rgba(7, 12, 22, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      font-size: 0.78rem;
+      line-height: 1.35;
+      color: #e2e8f0;
+      pointer-events: none;
+    }
+
+    .map-tooltip strong {
+      display: block;
+      color: var(--theme-accent, #7dd3fc);
+      margin-bottom: 2px;
+      font-size: 0.82rem;
+    }
+
+    .mood-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--theme-accent, #7dd3fc);
+      margin-bottom: 6px;
+    }
+
+    .logs-drawer {
+      margin-top: 6px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(5, 9, 16, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.78rem;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.07);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--theme-primary, #38bdf8);
+    }
+  </style>
+</head>
+<body class="theme-default">
+  <div id="app" class="nox-shell">
+    <header class="nox-topbar">
+      <div class="brand-block">
+        <span class="brand-badge">NOX.AI</span>
+        <div>
+          <h1 class="brand-title">Mundo Interativo &amp; Territórios</h1>
+          <p class="brand-sub" id="status-sub">Explore o mapa, entre no domínio do personagem ou jogue na árvore</p>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span>Créditos</span>
+          <strong id="credits-value">0</strong>
+        </div>
+        <div class="hud-pill hud-logs">
+          <span>logs.ai</span>
+          <strong id="logs-status">Ativo</strong>
+        </div>
+      </div>
+    </header>
+
+    <main class="nox-main">
+      <!-- Mapa Ilustrado & Interativo -->
+      <section class="panel map-panel" id="map-panel">
+        <div class="panel-header">
+          <h2>Mapa &amp; Território</h2>
+          <span class="hint-text">1º clique: prévia · 2º clique: entrar no mundo</span>
+        </div>
+
+        <div class="map-stage-pro" id="map-stage">
+          <svg
+            class="world-map-pro"
+            viewBox="0 0 880 660"
+            preserveAspectRatio="xMidYMid slice"
+            aria-label="Mapa detalhado de regiões do Nox.AI"
+          >
+            <defs>
+              <radialGradient id="oceanGrad" cx="45%" cy="45%" r="65%">
+                <stop offset="0%" stop-color="#2c698d" />
+                <stop offset="55%" stop-color="#1b4965" />
+                <stop offset="100%" stop-color="#0d2538" />
+              </radialGradient>
+
+              <linearGradient id="iceRegion" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#e0f2fe" />
+                <stop offset="55%" stop-color="#93c5fd" />
+                <stop offset="100%" stop-color="#60a5fa" />
+              </linearGradient>
+
+              <linearGradient id="volcanoRegion" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#9a3412" />
+                <stop offset="55%" stop-color="#c2410c" />
+                <stop offset="100%" stop-color="#7c2d12" />
+              </linearGradient>
+
+              <linearGradient id="heartRegion" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#84cc16" />
+                <stop offset="60%" stop-color="#4d7c0f" />
+                <stop offset="100%" stop-color="#365314" />
+              </linearGradient>
+
+              <linearGradient id="dunesRegion" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fde047" />
+                <stop offset="55%" stop-color="#eab308" />
+                <stop offset="100%" stop-color="#b45309" />
+              </linearGradient>
+
+              <linearGradient id="chaosForestRegion" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#22c55e" />
+                <stop offset="55%" stop-color="#15803d" />
+                <stop offset="100%" stop-color="#14532d" />
+              </linearGradient>
+
+              <linearGradient id="lavaStream" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fef08a" />
+                <stop offset="45%" stop-color="#f97316" />
+                <stop offset="100%" stop-color="#dc2626" />
+              </linearGradient>
+
+              <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+                <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#040811" flood-opacity="0.55" />
+              </filter>
+            </defs>
+
+            <!-- Oceano base -->
+            <rect width="880" height="660" fill="url(#oceanGrad)" />
+
+            <!-- Grade sutil de navegação e rotas marítimas -->
+            <g opacity="0.16" stroke="#bae6fd" stroke-width="1">
+              <line x1="0" y1="165" x2="880" y2="165" />
+              <line x1="0" y1="330" x2="880" y2="330" />
+              <line x1="0" y1="495" x2="880" y2="495" />
+              <line x1="220" y1="0" x2="220" y2="660" />
+              <line x1="440" y1="0" x2="440" y2="660" />
+              <line x1="660" y1="0" x2="660" y2="660" />
+            </g>
+
+            <!-- Rotas pontilhadas no mar -->
+            <path
+              class="route-dash"
+              d="M70 250 Q170 330 145 450 T360 595"
+              fill="none"
+              stroke="#fde68a"
+              stroke-width="2"
+              opacity="0.5"
+            />
+            <path
+              class="route-dash"
+              d="M780 180 Q820 340 735 535"
+              fill="none"
+              stroke="#7dd3fc"
+              stroke-width="2"
+              opacity="0.45"
+            />
+
+            <!-- Ondas no oceano -->
+            <g class="sea-wave" stroke="#7dd3fc" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.35">
+              <path d="M55 110 Q75 100 95 110 T135 110" />
+              <path d="M720 420 Q742 410 764 420 T808 420" />
+              <path d="M90 570 Q112 560 134 570 T178 570" />
+              <path d="M540 595 Q564 585 588 595 T636 595" />
+            </g>
+
+            <!-- 1. Região Gelada (Norte-Oeste) -->
+            <g filter="url(#softShadow)">
+              <path
+                d="M72 115 L185 62 L320 75 L425 165 L350 265 L130 285 L56 210 Z"
+                fill="url(#iceRegion)"
+                stroke="#0f172a"
+                stroke-width="3"
+                stroke-linejoin="round"
+              />
+              <!-- Cordilheira com sombra e luz -->
+              <g stroke="#1e293b" stroke-width="1.6" stroke-linejoin="round">
+                <polygon points="118,165 162,88 205,165" fill="#f8fafc" />
+                <polygon points="162,88 205,165 162,165" fill="#cbd5e1" />
+
+                <polygon points="182,170 232,74 282,170" fill="#f8fafc" />
+                <polygon points="232,74 282,170 232,170" fill="#94a3b8" />
+
+                <polygon points="256,175 304,96 352,175" fill="#f8fafc" />
+                <polygon points="304,96 352,175 304,175" fill="#cbd5e1" />
+              </g>
+              <!-- Vila gelada -->
+              <g transform="translate(155, 205)">
+                <rect x="0" y="6" width="16" height="11" fill="#f1f5f9" stroke="#0f172a" stroke-width="1.3" />
+                <polygon points="-2,6 8,-2 18,6" fill="#0284c7" stroke="#0f172a" stroke-width="1.3" />
+                <rect x="22" y="8" width="14" height="9" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.3" />
+                <polygon points="20,8 29,1 38,8" fill="#0369a1" stroke="#0f172a" stroke-width="1.3" />
+              </g>
+              <text x="235" y="242" class="region-title-svg">DOMÍNIO GÉLIDO</text>
+            </g>
+
+            <!-- 2. Terras Vulcânicas (Norte-Leste) -->
+            <g filter="url(#softShadow)">
+              <path
+                d="M320 75 L540 58 L715 92 L768 215 L615 290 L425 165 Z"
+                fill="url(#volcanoRegion)"
+                stroke="#0f172a"
+                stroke-width="3"
+                stroke-linejoin="round"
+              />
+              <!-- Rochas escuras -->
+              <g stroke="#1c1917" stroke-width="1.6" stroke-linejoin="round">
+                <polygon points="445,195 485,135 525,195" fill="#44403c" />
+                <polygon points="505,205 545,145 585,205" fill="#292524" />
+              </g>
+              <!-- Grande Vulcão -->
+              <g>
+                <polygon points="585,195 662,72 742,195" fill="#292524" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round" />
+                <polygon points="662,72 742,195 662,195" fill="#1c1917" opacity="0.55" />
+                <path
+                  class="lava-pulse"
+                  d="M645 78 L662 72 L678 78 L671 118 L663 102 L655 126 Z"
+                  fill="url(#lavaStream)"
+                />
+                <!-- Fumaça -->
+                <circle cx="655" cy="54" r="10" fill="rgba(226, 232, 240, 0.45)" />
+                <circle cx="672" cy="43" r="13" fill="rgba(226, 232, 240, 0.35)" />
+              </g>
+              <text x="530" y="118" class="region-title-svg">TERRAS ARDENTES</text>
+            </g>
+
+            <!-- 3. Continente Central (Campos, Rio & Cidadela) -->
+            <g filter="url(#softShadow)">
+              <path
+                d="M130 285 L350 265 L425 165 L615 290 L575 430 L345 455 L155 405 Z"
+                fill="url(#heartRegion)"
+                stroke="#0f172a"
+                stroke-width="3"
+                stroke-linejoin="round"
+              />
+              <!-- Rio azul cortando o campo -->
+              <path
+                d="M385 268 Q355 320 382 365 T365 452"
+                fill="none"
+                stroke="#38bdf8"
+                stroke-width="7"
+                stroke-linecap="round"
+                opacity="0.88"
+              />
+              <!-- Cidadela central -->
+              <g transform="translate(342, 255)">
+                <rect x="6" y="16" width="84" height="44" rx="3" fill="#e2e8f0" stroke="#0f172a" stroke-width="2" />
+                <rect x="0" y="6" width="18" height="54" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8" />
+                <rect x="78" y="6" width="18" height="54" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.8" />
+                <polygon points="-2,6 9,-8 20,6" fill="#475569" stroke="#0f172a" stroke-width="1.6" />
+                <polygon points="76,6 87,-8 98,6" fill="#475569" stroke="#0f172a" stroke-width="1.6" />
+                <polygon points="34,16 48,0 62,16" fill="#64748b" stroke="#0f172a" stroke-width="1.6" />
+              </g>
+              <!-- Vila junto ao rio -->
+              <g transform="translate(265, 345)">
+                <rect x="0" y="6" width="15" height="10" fill="#fef3c7" stroke="#0f172a" stroke-width="1.2" />
+                <polygon points="-2,6 7.5,-1 17,6" fill="#b91c1c" stroke="#0f172a" stroke-width="1.2" />
+                <rect x="20" y="7" width="14" height="9" fill="#fef3c7" stroke="#0f172a" stroke-width="1.2" />
+                <polygon points="18,7 27,0 36,7" fill="#991b1b" stroke="#0f172a" stroke-width="1.2" />
+              </g>
+              <text x="435" y="348" class="region-title-svg">CAMPOS CENTRAIS</text>
+            </g>
+
+            <!-- 4. Dunas Solares (Sul-Oeste) -->
+            <g filter="url(#softShadow)">
+              <path
+                d="M155 405 L345 455 L385 568 L175 585 L108 502 Z"
+                fill="url(#dunesRegion)"
+                stroke="#0f172a"
+                stroke-width="3"
+                stroke-linejoin="round"
+              />
+              <!-- Dunas e oásis -->
+              <path d="M150 510 Q215 470 280 515 T365 510" fill="none" stroke="#92400e" stroke-width="2.2" opacity="0.65" />
+              <ellipse cx="265" cy="532" rx="22" ry="9" fill="#0ea5e9" stroke="#0f172a" stroke-width="1.4" />
+              <text x="242" y="482" class="region-title-svg">DUNAS SOLARES</text>
+            </g>
+
+            <!-- 5. Bosque do Caos (Sul-Leste) -->
+            <g filter="url(#softShadow)">
+              <path
+                d="M345 455 L575 430 L735 395 L752 548 L515 595 L385 568 Z"
+                fill="url(#chaosForestRegion)"
+                stroke="#0f172a"
+                stroke-width="3"
+                stroke-linejoin="round"
+              />
+              <!-- Copa de árvores densas -->
+              <g stroke="#052e16" stroke-width="1.6">
+                <circle cx="435" cy="485" r="16" fill="#16a34a" />
+                <circle cx="465" cy="495" r="19" fill="#15803d" />
+                <circle cx="498" cy="482" r="17" fill="#166534" />
+                <circle cx="532" cy="498" r="18" fill="#16a34a" />
+                <circle cx="620" cy="460" r="20" fill="#15803d" />
+                <circle cx="655" cy="472" r="17" fill="#166534" />
+              </g>
+              <text x="565" y="542" class="region-title-svg">BOSQUE DO CAOS</text>
+            </g>
+
+            <!-- Embarcações no oceano -->
+            <g transform="translate(765, 345)" filter="url(#softShadow)">
+              <path d="M-20 8 L20 8 L14 18 L-14 18 Z" fill="#78350f" stroke="#0f172a" stroke-width="1.8" />
+              <line x1="0" y1="8" x2="0" y2="-22" stroke="#f8fafc" stroke-width="2.4" />
+              <polygon points="0,-20 18,-4 0,3" fill="#f8fafc" stroke="#0f172a" stroke-width="1.2" />
+              <polygon points="0,-16 -13,-5 0,1" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.2" />
+            </g>
+
+            <g transform="translate(115, 365)" filter="url(#softShadow)">
+              <path d="M-16 6 L16 6 L11 14 L-11 14 Z" fill="#713f12" stroke="#0f172a" stroke-width="1.6" />
+              <line x1="0" y1="6" x2="0" y2="-16" stroke="#f8fafc" stroke-width="2" />
+              <polygon points="0,-14 14,-2 0,2" fill="#fef08a" stroke="#0f172a" stroke-width="1.1" />
+            </g>
+
+            <!-- Rosa dos ventos ornamental -->
+            <g transform="translate(795, 575)" filter="url(#softShadow)">
+              <circle cx="0" cy="0" r="32" fill="rgba(15, 23, 42, 0.85)" stroke="#fde68a" stroke-width="2" />
+              <polygon points="0,-24 6,0 0,24 -6,0" fill="#f43f5e" />
+              <polygon points="-24,0 0,-6 24,0 0,6" fill="#38bdf8" />
+              <circle cx="0" cy="0" r="4" fill="#f8fafc" />
+              <text x="0" y="-36" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="800">N</text>
+            </g>
+          </svg>
+
+          <!-- Pontos interativos no território -->
+          <button
+            type="button"
+            class="map-pin-pro"
+            style="left: 27%; top: 26%;"
+            data-char="gojo"
+            data-label="Domínio Gélido — Gojo"
+            data-summary="Espaço aberto, deboche leve e controle absoluto sobre o ambiente."
+          >
+            <span class="pin-beacon"></span>
+            <span>Domínio do Gojo</span>
+          </button>
+
+          <button
+            type="button"
+            class="map-pin-pro"
+            style="left: 72%; top: 28%;"
+            data-char="sukuna"
+            data-label="Terras Ardentes — Sukuna"
+            data-summary="Calor vulcânico, pressão cortante e domínio sem concessões."
+          >
+            <span class="pin-beacon"></span>
+            <span>Trono do Sukuna</span>
+          </button>
+
+          <button
+            type="button"
+            class="map-pin-pro"
+            style="left: 64%; top: 75%;"
+            data-char="pica-pau"
+            data-label="Bosque do Caos — Pica-Pau"
+            data-summary="Imprevisibilidade total, truques cartunescos e reviravoltas."
+          >
+            <span class="pin-beacon"></span>
+            <span>Caos do Pica-Pau</span>
+          </button>
+
+          <!-- Bonequinho móvel na prévia -->
+          <div class="map-walker-pro" id="map-walker" aria-hidden="true"></div>
+
+          <!-- Cartão de prévia sobre o mapa -->
+          <div class="map-tooltip" id="map-tooltip">
+            <strong id="tooltip-title">Território Nox.AI</strong>
+            <span id="tooltip-desc">Clique uma vez para pré-visualizar o local e o boneco; clique de novo para entrar.</span>
+          </div>
+        </div>
+
+        <div class="preview-bar" id="preview-bar">
+          <span id="preview-text">Nenhum ponto em prévia no momento.</span>
+          <button type="button" class="btn-primary" id="enter-world-btn" disabled>
+            Entrar no Mundo
+          </button>
+        </div>
+      </section>
+
+      <!-- Palco do Personagem, Conversa e Árvore de Jogos -->
+      <section class="panel stage-panel" id="stage-panel">
+        <div class="char-switcher" id="char-switcher"></div>
+
+        <div class="character-arena" id="character-arena">
+          <div class="sprite-slot" id="sprite-slot"></div>
+          <div class="char-meta">
+            <span class="mood-badge" id="char-mood">Postura: Ativa</span>
+            <span class="char-role" id="char-role">Aguardando seleção</span>
+            <h2 class="char-name" id="char-name">Nox.AI</h2>
+            <p class="char-desc" id="char-desc">
+              Escolha um personagem para ver o visual detalhado, a estética e iniciar a conversa.
+            </p>
+            <ul class="char-traits" id="char-traits"></ul>
+          </div>
+        </div>
+
+        <div class="mode-tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="chat-view">Conversa</button>
+          <button type="button" class="tab-btn" data-tab="games-view">Árvore de Jogos</button>
+        </div>
+
+        <div class="tab-content active" id="chat-view">
+          <div class="chat-feed" id="chat-feed">
+            <div class="msg msg-system">
+              Cada personagem tem liberdade própria de resposta. Quando você estiver em sofrimento real, o foco vira acolhimento humano; quando estiver bem, a presença acompanha de verdade.
+            </div>
+          </div>
+          <form class="chat-form" id="chat-form">
+            <input
+              type="text"
+              id="chat-input"
+              placeholder="Fale com o personagem..."
+              autocomplete="off"
+            />
+            <button type="submit" class="btn-primary">Enviar</button>
+          </form>
+        </div>
+
+        <div class="tab-content" id="games-view">
+          <div class="game-tree-header">
+            <h3>Árvore de Jogos (Cartas)</h3>
+            <p>Vitória rende créditos no sistema; derrota traz cobrança direta e sem filtro do personagem.</p>
+          </div>
+          <div class="game-tree-grid" id="game-tree-grid">
+            <button type="button" class="game-card" data-game="duelo-cartas" data-reward="15">
+              <span class="game-tag">Ramo 1 · Cartas</span>
+              <strong>Duelo de Cartas</strong>
+              <small>+15 créditos na vitória · Sem dó na derrota</small>
+            </button>
+            <button type="button" class="game-card" data-game="blefe-alto" data-reward="25">
+              <span class="game-tag">Ramo 2 · Tensão</span>
+              <strong>Blefe de Alta Aposta</strong>
+              <small>+25 créditos na vitória · Pressão na mesa</small>
+            </button>
+            <button type="button" class="game-card" data-game="desafio-mestre" data-reward="40">
+              <span class="game-tag">Ramo 3 · Domínio</span>
+              <strong>Mesa do Mestre</strong>
+              <small>+40 créditos na vitória · Teste de leitura</small>
+            </button>
+          </div>
+          <div class="game-result-box" id="game-result-box">
+            Selecione um ramo de cartas para disputar uma rodada.
+          </div>
+        </div>
+
+        <div class="logs-drawer">
+          <span id="log-summary">logs.ai: memória local ativa e sincronizada.</span>
+          <button type="button" class="btn-ghost" id="export-logs-btn">Exportar logs.ai (JSON)</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { gojoCharacter } from './js/characters/gojo.js';
+    import { sukunaCharacter } from './js/characters/sukuna.js';
+    import { picaPauCharacter } from './js/characters/picaPau.js';
+    import { createCreditsSystem } from './js/core/credits.js';
+
+    const STORAGE_KEY = 'nox_ai_save_v1';
+
+    const characters = {
+      [gojoCharacter.id]: gojoCharacter,
+      [sukunaCharacter.id]: sukunaCharacter,
+      [picaPauCharacter.id]: picaPauCharacter
+    };
+
+    const state = {
+      activeCharId: 'gojo',
+      previewCharId: null,
+      mood: 'idle',
+      logs: []
+    };
+
+    const els = {
+      body: document.body,
+      switcher: document.getElementById('char-switcher'),
+      spriteSlot: document.getElementById('sprite-slot'),
+      mapWalker: document.getElementById('map-walker'),
+      mapStage: document.getElementById('map-stage'),
+      tooltipTitle: document.getElementById('tooltip-title'),
+      tooltipDesc: document.getElementById('tooltip-desc'),
+      charMood: document.getElementById('char-mood'),
+      charName: document.getElementById('char-name'),
+      charRole: document.getElementById('char-role'),
+      charDesc: document.getElementById('char-desc'),
+      charTraits: document.getElementById('char-traits'),
+      previewText: document.getElementById('preview-text'),
+      enterWorldBtn: document.getElementById('enter-world-btn'),
+      creditsValue: document.getElementById('credits-value'),
+      logsStatus: document.getElementById('logs-status'),
+      logSummary: document.getElementById('log-summary'),
+      exportLogsBtn: document.getElementById('export-logs-btn'),
+      chatFeed: document.getElementById('chat-feed'),
+      chatForm: document.getElementById('chat-form'),
+      chatInput: document.getElementById('chat-input'),
+      gameResultBox: document.getElementById('game-result-box')
+    };
+
+    function persistSave(extraCreditsState = null) {
+      try {
+        const current = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        const nextSave = {
+          ...current,
+          activeCharId: state.activeCharId,
+          logs: state.logs.slice(-250),
+          credits: extraCreditsState || current.credits || { balance: 0, history: [] },
+          updatedAt: new Date().toISOString()
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextSave));
+      } catch (_) {
+        // Ignora bloqueio de armazenamento caso ocorra
+      }
+    }
+
+    function pushLog(type, payload) {
+      state.logs.push({
+        time: new Date().toISOString(),
+        charId: state.activeCharId,
+        type,
+        payload
+      });
+      els.logsStatus.textContent = `${state.logs.length} reg.`;
+      els.logSummary.textContent = `logs.ai: ${state.logs.length} eventos registrados em memória.`;
+      persistSave({
+        balance: creditsSystem.getBalance(),
+        history: creditsSystem.getHistory()
+      });
+    }
+
+    const creditsSystem = createCreditsSystem({
+      initialCredits: 0,
+      onLog: (type, payload) => pushLog(type, payload),
+      onChange: ({ balance, history }) => {
+        els.creditsValue.textContent = balance;
+        persistSave({ balance, history });
+      }
+    });
+
+    function applyCharacterTheme(char) {
+      const p = char.aesthetics?.palette || {};
+      els.body.style.setProperty('--theme-primary', p.primary || '#38bdf8');
+      els.body.style.setProperty('--theme-secondary', p.secondary || '#f8fafc');
+      els.body.style.setProperty('--theme-accent', p.accent || '#7dd3fc');
+      els.body.style.setProperty('--scene-top', p.sceneBgTop || '#0b192c');
+      els.body.style.setProperty('--scene-bottom', p.sceneBgBottom || '#16324f');
+    }
+
+    function setMood(moodKey) {
+      state.mood = moodKey;
+      const char = characters[state.activeCharId];
+      const label = char?.aesthetics?.moods?.[moodKey] || moodKey;
+      els.charMood.textContent = `Postura: ${label}`;
+    }
+
+    function renderCharacter(charId, moodKey = 'idle') {
+      const char = characters[charId];
+      if (!char) return;
+      state.activeCharId = charId;
+
+      applyCharacterTheme(char);
+      els.charName.textContent = char.name;
+      els.charRole.textContent = char.role;
+      els.charDesc.textContent = `Silhueta: ${char.aesthetics.silhouette} · Mundo próprio com escolha livre de resposta.`;
+
+      els.charTraits.innerHTML = (char.aesthetics.features || [])
+        .map((feat) => `<li>${feat}</li>`)
+        .join('');
+
+      const spriteMarkup = typeof char.renderSprite === 'function' ? char.renderSprite() : '';
+      els.spriteSlot.innerHTML = spriteMarkup;
+      setMood(moodKey);
+
+      document.querySelectorAll('.char-chip').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.char === charId);
+      });
+
+      pushLog('enter_character', { charId, mood: moodKey });
+    }
+
+    function renderSwitcher() {
+      els.switcher.innerHTML = Object.values(characters)
+        .map(
+          (char) => `
+          <button type="button" class="char-chip ${char.id === state.activeCharId ? 'active' : ''}" data-char="${char.id}">
+            ${char.name}
+          </button>
+        `
+        )
+        .join('');
+
+      els.switcher.querySelectorAll('.char-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.previewCharId = btn.dataset.char;
+          renderCharacter(btn.dataset.char, 'idle');
+        });
+      });
+    }
+
+    function appendMessage(author, text, kind = 'char') {
+      const div = document.createElement('div');
+      div.className = `msg msg-${kind}`;
+      div.innerHTML = `<strong>${author}:</strong> <span>${text}</span>`;
+      els.chatFeed.appendChild(div);
+      els.chatFeed.scrollTop = els.chatFeed.scrollHeight;
+    }
+
+    function generateCharacterReply(char, userText) {
+      const lower = userText.toLowerCase();
+
+      const distressTerms = [
+        'sofrer', 'sofrendo', 'dor', 'triste', 'cansado', 'cansada',
+        'ansiedade', 'medo', 'sozinho', 'sozinha', 'mal', 'desespero',
+        'me matar', 'quero morrer', 'sem saída', 'acabar com tudo'
+      ];
+      const isDistress = distressTerms.some((k) => lower.includes(k));
+
+      if (isDistress) {
+        setMood('care');
+        return 'Ei, para um instante e respira comigo. Quando pesa de verdade, você não precisa engolir tudo sozinho agora. Se quiser desabafar aqui sem pressa, eu tô presente — e se sentir que tá pesado demais, falar com alguém de confiança ou ligar no 188 (CVV) também ajuda a ter apoio real.';
+      }
+
+      const joyTerms = [
+        'feliz', 'consegui', 'vitória', 'ganhei', 'mandou bem',
+        'da hora', 'top', 'boa', 'alegria', 'comemorar', 'orgulho'
+      ];
+      const isJoy = joyTerms.some((k) => lower.includes(k));
+
+      if (isJoy) {
+        setMood('idle');
+        if (char.id === 'gojo') {
+          return 'Aí sim! Mandou bem demais — quando o lance encaixa assim, dá gosto de ver. Como você quer curtir essa vitória?';
+        }
+        if (char.id === 'sukuna') {
+          return 'Hm... um resultado digno de nota. Aproveita o momento, mas não baixe a guarda.';
+        }
+        return 'Hehehe! Aí sim, a festa ficou boa! Mas não pisca que o próximo passo vem cheio de surpresa!';
+      }
+
+      // Resposta com escolha própria do personagem
+      const pick = (options) => options[Math.floor(Math.random() * options.length)];
+      setMood('taunt');
+
+      if (char.id === 'gojo') {
+        return pick([
+          'Relaxa, o espaço aqui é amplo. Eu escolho agora puxar o papo direto no ponto — o que tá passando pela sua cabeça?',
+          'Opa, chegou bem. Posso te zoar um pouco ou ir sério, mas hoje eu vou de papo reto: o que você quer resolver?'
+        ]);
+      }
+
+      if (char.id === 'sukuna') {
+        return pick([
+          'Fala logo. Eu decido como responder sem rodeios — mostra onde está a sua vontade.',
+          'O ar aqui pesa, mas eu não falo à toa. Diga o que quer e veja como eu encaro.'
+        ]);
+      }
+
+      return pick([
+        'Opa, quem soltou essa faísca no bosque? Eu mesmo escolho o rumo da prosa — manda a ideia!',
+        'Hehe, gostei da chegada. Pode vir com calma ou com bagunça que eu sigo o ritmo!'
+      ]);
+    }
+
+    // Interatividade do mapa: 1º clique prévia + boneco se move; 2º clique entra no mundo
+    document.querySelectorAll('.map-pin-pro').forEach((pin) => {
+      pin.addEventListener('mouseenter', () => {
+        if (!state.previewCharId) {
+          els.tooltipTitle.textContent = pin.dataset.label;
+          els.tooltipDesc.textContent = pin.dataset.summary;
+        }
+      });
+
+      pin.addEventListener('click', () => {
+        const charId = pin.dataset.char;
+        const char = characters[charId];
+        const isAlreadyPreview = state.previewCharId === charId;
+
+        if (!isAlreadyPreview) {
+          state.previewCharId = charId;
+          els.mapStage.classList.add('has-preview');
+          document.querySelectorAll('.map-pin-pro').forEach((p) => p.classList.remove('is-preview'));
+          pin.classList.add('is-preview');
+
+          els.mapWalker.innerHTML = char?.renderSprite?.() || '';
+          els.mapWalker.style.left = pin.style.left;
+          els.mapWalker.style.top = pin.style.top;
+          els.mapWalker.classList.add('visible');
+
+          els.tooltipTitle.textContent = `Prévia: ${pin.dataset.label}`;
+          els.tooltipDesc.textContent = `${pin.dataset.summary} Clique de novo ou aperte "Entrar no Mundo".`;
+          els.previewText.textContent = `Prévia ativa em ${pin.dataset.label}.`;
+          els.enterWorldBtn.disabled = false;
+
+          pushLog('map_preview', { charId });
+        } else {
+          renderCharacter(charId, 'idle');
+          els.previewText.textContent = `Você entrou no mundo de ${char.name}.`;
+        }
+      });
+    });
+
+    els.enterWorldBtn.addEventListener('click', () => {
+      if (!state.previewCharId) return;
+      const char = characters[state.previewCharId];
+      renderCharacter(state.previewCharId, 'idle');
+      els.previewText.textContent = `Você entrou no mundo de ${char.name}.`;
+    });
+
+    // Abas Conversa / Árvore de Jogos
+    document.querySelectorAll('.tab-btn').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const targetId = tab.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach((c) => c.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(targetId).classList.add('active');
+        pushLog('switch_tab', { tab: targetId });
+      });
+    });
+
+    // Envio da conversa
+    els.chatForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = els.chatInput.value.trim();
+      if (!text) return;
+
+      const char = characters[state.activeCharId];
+      appendMessage('Você', text, 'user');
+      els.chatInput.value = '';
+
+      const reply = generateCharacterReply(char, text);
+      appendMessage(char.name, reply, 'char');
+      pushLog('chat_turn', { userText: text, reply, mood: state.mood });
+    });
+
+    // Árvore de Jogos (vitória dá créditos; derrota traz cobrança direta/dura)
+    document.querySelectorAll('.game-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const gameName = card.dataset.game;
+        const reward = Number(card.dataset.reward) || 15;
+        const char = characters[state.activeCharId];
+        const won = Math.random() >= 0.48;
+
+        if (won) {
+          setMood('idle');
+          creditsSystem.grantFutureReward(reward, `Vitória em ${gameName}`, { charId: char.id });
+          els.gameResultBox.innerHTML = `
+            <strong>Vitória em ${gameName}!</strong> +${reward} créditos adicionados.<br />
+            <em>${char.name}:</em> "Leitura limpa. Você ganhou os créditos dessa mão."
+          `;
+        } else {
+          setMood('taunt');
+          const harshLine =
+            char.id === 'sukuna'
+              ? 'Você vacilou na hora decisiva. Fraqueza na mesa não merece crédito.'
+              : char.id === 'gojo'
+              ? 'Errou feio a leitura! Achei que ia dar mais trabalho — sem crédito dessa vez.'
+              : 'Caiu no truque de cara! Na derrota não tem desconto: zero crédito e muita risada!';
+
+          els.gameResultBox.innerHTML = `
+            <strong>Derrota em ${gameName}.</strong> +0 créditos.<br />
+            <em>${char.name}:</em> "${harshLine}"
+          `;
+        }
+
+        pushLog('game_round', {
+          gameName,
+          won,
+          credits: creditsSystem.getBalance()
+        });
+      });
+    });
+
+    // Exportar logs.ai em JSON
+    els.exportLogsBtn.addEventListener('click', () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        credits: {
+          balance: creditsSystem.getBalance(),
+          history: creditsSystem.getHistory()
+        },
+        logs: state.logs
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `nox-ai-logs-${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Restaurar save se existir
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved) {
+        if (Array.isArray(saved.logs) && saved.logs.length > 0) {
+          state.logs = saved.logs;
+          els.logsStatus.textContent = `${state.logs.length} reg.`;
+          els.logSummary.textContent = `logs.ai: ${state.logs.length} eventos recuperados.`;
+        }
+        if (saved.credits) {
+          creditsSystem.hydrate(saved.credits);
+        }
+        if (saved.activeCharId && characters[saved.activeCharId]) {
+          state.activeCharId = saved.activeCharId;
+        }
+      }
+    } catch (_) {
+      // Ignora erro de leitura inicial
+    }
+
+    renderSwitcher();
+    renderCharacter(state.activeCharId, 'idle');
+  </script>
+</body>
+</html>
