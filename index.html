@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NOX.AI — Atlas Vivo em Pixel Art</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+      background: #071726;
+      color: #f8fafc;
+    }
+
+    .atlas-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #091e30;
+    }
+
+    .atlas-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      z-index: 1;
+      transition: filter 0.35s ease, transform 0.45s ease;
+    }
+
+    .atlas-root.is-previewing .atlas-canvas {
+      filter: brightness(0.56) saturate(0.86);
+      transform: scale(1.015);
+    }
+
+    .atlas-root.in-world .atlas-canvas {
+      filter: brightness(0.34) saturate(0.75);
+      transform: scale(1.045);
+    }
+
+    .atlas-header {
+      position: relative;
+      z-index: 10;
+      padding: 12px 16px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(180deg, rgba(4, 10, 19, 0.9) 0%, rgba(4, 10, 19, 0.42) 72%, rgba(4, 10, 19, 0) 100%);
+      pointer-events: none;
+    }
+
+    .brand-lockup {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      padding: 4px 12px 11px;
+      overflow: hidden;
+    }
+
+    .cloud-runner {
+      position: absolute;
+      left: -90px;
+      bottom: 2px;
+      width: 88px;
+      height: 22px;
+      z-index: 1;
+      opacity: 0.84;
+      image-rendering: pixelated;
+      animation: cloudPass 10.5s linear infinite;
+    }
+
+    @keyframes cloudPass {
+      0% { transform: translateX(-30px); }
+      50% { transform: translateX(165px); }
+      100% { transform: translateX(350px); }
+    }
+
+    .nox-emblem {
+      position: relative;
+      z-index: 2;
+      font-family: Georgia, "Palatino Linotype", "Times New Roman", serif;
+      font-size: clamp(2.25rem, 8.2vw, 4.6rem);
+      line-height: 0.94;
+      font-weight: 900;
+      letter-spacing: 0.11em;
+      background: linear-gradient(180deg, #ffffff 0%, #fde68a 38%, #f59e0b 75%, #92400e 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 3px 0 #1c140a) drop-shadow(0 7px 16px rgba(0, 0, 0, 0.9));
+    }
+
+    .nox-tagline {
+      position: relative;
+      z-index: 2;
+      margin-top: 4px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: clamp(0.78rem, 2.4vw, 1.02rem);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #fef3c7;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+    }
+
+    .hud-group {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-plaque {
+      background: rgba(10, 16, 28, 0.92);
+      border: 2px solid #d97706;
+      box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.8);
+      padding: 6px 11px;
+      min-width: 84px;
+    }
+
+    .hud-plaque span {
+      display: block;
+      font-size: 0.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #cbd5e1;
+    }
+
+    .hud-plaque strong {
+      font-size: 0.95rem;
+      color: #fde047;
+    }
+
+    #markers-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .realm-marker {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      background: rgba(10, 16, 28, 0.92);
+      color: #fefce8;
+      border: 2px solid #f59e0b;
+      box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.82);
+      font-family: Georgia, serif;
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: transform 0.2s ease, opacity 0.25s ease, background 0.2s ease, color 0.2s ease;
+    }
+
+    .realm-marker:hover {
+      opacity: 1 !important;
+      transform: translate(-50%, -56%) scale(1.06);
+      border-color: var(--theme-primary, #38bdf8);
+    }
+
+    .atlas-root.is-previewing .realm-marker:not(.is-selected) {
+      opacity: 0.28;
+    }
+
+    .realm-marker.is-selected {
+      opacity: 1 !important;
+      background: var(--theme-primary, #38bdf8);
+      color: #06101c;
+      border-color: #ffffff;
+      transform: translate(-50%, -58%) scale(1.1);
+    }
+
+    .marker-sigil {
+      width: 8px;
+      height: 8px;
+      background: #fb7185;
+      transform: rotate(45deg);
+      flex-shrink: 0;
+    }
+
+    .realm-marker.is-selected .marker-sigil {
+      background: #06101c;
+    }
+
+    .preview-figure {
+      position: absolute;
+      z-index: 8;
+      width: 104px;
+      height: 104px;
+      transform: translate(-50%, -96%);
+      opacity: 0;
+      pointer-events: none;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.9));
+      transition: left 0.45s steps(12), top 0.45s steps(12), opacity 0.2s ease;
+    }
+
+    .preview-figure.visible {
+      opacity: 1;
+      animation: figureStep 0.55s steps(2) infinite;
+    }
+
+    @keyframes figureStep {
+      0% { transform: translate(-50%, -96%) translateY(0); }
+      50% { transform: translate(-50%, -96%) translateY(-4px); }
+      100% { transform: translate(-50%, -96%) translateY(0); }
+    }
+
+    .atlas-footer-bar {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 12;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(8, 13, 23, 0.95);
+      border: 2px solid #d97706;
+      box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.85);
+    }
+
+    .footer-prompt {
+      font-size: 0.78rem;
+      color: #f1f5f9;
+    }
+
+    .footer-prompt strong {
+      color: #fde047;
+    }
+
+    .btn-gold {
+      padding: 8px 14px;
+      background: var(--theme-primary, #f59e0b);
+      color: #06101c;
+      border: 2px solid #fef08a;
+      box-shadow: 3px 3px 0 #050811;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .btn-gold:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .btn-dark {
+      padding: 7px 12px;
+      background: rgba(15, 23, 42, 0.95);
+      color: #f8fafc;
+      border: 2px solid rgba(253, 224, 71, 0.45);
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .realm-drawer {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 12px;
+      background: rgba(4, 9, 16, 0.46);
+    }
+
+    .realm-drawer.open {
+      display: flex;
+    }
+
+    .drawer-card {
+      width: 100%;
+      max-width: 880px;
+      margin: 0 auto;
+      max-height: 84dvh;
+      overflow-y: auto;
+      background: rgba(8, 13, 23, 0.96);
+      border: 2px solid var(--theme-primary, #d97706);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.9), 6px 6px 0 #04070e;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .drawer-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(253, 224, 71, 0.22);
+      padding-bottom: 8px;
+    }
+
+    .drawer-title {
+      font-family: Georgia, serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #fde047;
+    }
+
+    .roster-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px;
+      background: rgba(4, 8, 15, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .roster-chip {
+      padding: 6px 11px;
+      background: rgba(15, 23, 42, 0.95);
+      color: #e2e8f0;
+      border: 1.5px solid rgba(148, 163, 184, 0.4);
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .roster-chip.active {
+      background: var(--theme-primary, #38bdf8);
+      color: #050a14;
+      border-color: #ffffff;
+    }
+
+    .hero-card {
+      display: grid;
+      grid-template-columns: 116px 1fr;
+      gap: 12px;
+      align-items: center;
+      padding: 10px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .portrait-box {
+      width: 116px;
+      height: 116px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.55));
+      border: 2px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .portrait-box canvas,
+    .preview-figure canvas {
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .hero-title {
+      font-family: Georgia, serif;
+      font-size: 1.25rem;
+      color: var(--theme-accent, #7dd3fc);
+    }
+
+    .hero-meta {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+
+    .hero-bio {
+      font-size: 0.82rem;
+      color: #e2e8f0;
+      line-height: 1.38;
+    }
+
+    .sub-tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .sub-tab {
+      flex: 1;
+      padding: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      color: #94a3b8;
+      border: 2px solid rgba(148, 163, 184, 0.35);
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .sub-tab.active {
+      background: #fde047;
+      color: #07101c;
+      border-color: #ffffff;
+    }
+
+    .sub-pane {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sub-pane.active {
+      display: flex;
+    }
+
+    .chat-list {
+      max-height: 150px;
+      overflow-y: auto;
+      padding: 8px;
+      background: rgba(4, 8, 15, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.78rem;
+    }
+
+    .bubble-row {
+      padding: 6px 8px;
+      line-height: 1.35;
+    }
+
+    .bubble-user {
+      background: rgba(56, 189, 248, 0.18);
+      border-left: 3px solid #38bdf8;
+    }
+
+    .bubble-char {
+      background: rgba(255, 255, 255, 0.07);
+      border-left: 3px solid var(--theme-primary, #fb7185);
+    }
+
+    .bubble-sys {
+      color: #94a3b8;
+      font-size: 0.72rem;
+    }
+
+    .chat-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    .chat-form input {
+      flex: 1;
+      padding: 8px 10px;
+      background: rgba(4, 8, 15, 0.92);
+      color: #f8fafc;
+      border: 2px solid rgba(148, 163, 184, 0.45);
+      font-family: inherit;
+      font-size: 0.78rem;
+    }
+
+    .card-tree {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 640px) {
+      .card-tree {
+        grid-template-columns: 1fr;
+      }
+      .hero-card {
+        grid-template-columns: 96px 1fr;
+      }
+      .portrait-box {
+        width: 96px;
+        height: 96px;
+      }
+    }
+
+    .branch-card {
+      padding: 8px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      text-align: left;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .branch-card strong {
+      display: block;
+      font-size: 0.76rem;
+      color: #fde047;
+    }
+
+    .branch-card small {
+      font-size: 0.66rem;
+      color: #cbd5e1;
+    }
+
+    .table-result {
+      padding: 8px;
+      background: rgba(4, 8, 15, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 0.76rem;
+      line-height: 1.35;
+    }
+
+    .drawer-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.7rem;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <div class="atlas-root" id="atlas-root">
+    <canvas id="atlas-canvas" class="atlas-canvas" width="320" height="240"></canvas>
+
+    <header class="atlas-header">
+      <div class="brand-lockup">
+        <canvas id="cloud-canvas" class="cloud-runner" width="88" height="22" aria-hidden="true"></canvas>
+        <h1 class="nox-emblem">NOX.AI</h1>
+        <p class="nox-tagline">Onde cada ilha guarda um destino — escolha seu mundo, entre na crônica e fale com os personagens.</p>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-plaque">
+          <span>Créditos</span>
+          <strong id="credits-val">0</strong>
+        </div>
+        <div class="hud-plaque">
+          <span>logs.ai</span>
+          <strong id="logs-val">0 reg.</strong>
+        </div>
+      </div>
+    </header>
+
+    <div id="markers-layer"></div>
+
+    <div class="preview-figure" id="preview-figure" aria-hidden="true">
+      <canvas id="preview-canvas" width="48" height="48"></canvas>
+    </div>
+
+    <div class="atlas-footer-bar">
+      <div class="footer-prompt" id="footer-prompt">
+        Toque em uma ilha para <strong>pré-visualizar</strong>; toque novamente ou aperte <strong>Entrar no Mundo</strong>.
+      </div>
+      <button type="button" class="btn-gold" id="enter-world-btn" disabled>Entrar no Mundo</button>
+    </div>
+
+    <section class="realm-drawer" id="realm-drawer" aria-hidden="true">
+      <div class="drawer-card">
+        <div class="drawer-head">
+          <span class="drawer-title" id="drawer-title">Ilha Ativa</span>
+          <button type="button" class="btn-dark" id="back-atlas-btn">Voltar ao Mapa</button>
+        </div>
+
+        <div class="roster-strip" id="roster-strip"></div>
+
+        <div class="hero-card">
+          <div class="portrait-box">
+            <canvas id="stage-canvas" width="48" height="48"></canvas>
+          </div>
+          <div>
+            <div class="hero-meta" id="hero-meta">DOMÍNIO · <span id="hero-mood">ATENTO</span></div>
+            <h2 class="hero-title" id="hero-title">Gojo</h2>
+            <p class="hero-bio" id="hero-bio"></p>
+          </div>
+        </div>
+
+        <div class="sub-tabs">
+          <button type="button" class="sub-tab active" data-pane="pane-chat">Conversa</button>
+          <button type="button" class="sub-tab" data-pane="pane-games">Árvore de Jogos</button>
+        </div>
+
+        <div class="sub-pane active" id="pane-chat">
+          <div class="chat-list" id="chat-list">
+            <div class="bubble-row bubble-sys">
+              Cada personagem escolhe seu próprio tom. Sofrimento real ativa acolhimento humano; conquistas ganham presença de verdade.
+            </div>
+          </div>
+          <form class="chat-form" id="chat-form">
+            <input type="text" id="chat-input" placeholder="Fale com o personagem..." autocomplete="off" />
+            <button type="submit" class="btn-gold">Enviar</button>
+          </form>
+        </div>
+
+        <div class="sub-pane" id="pane-games">
+          <div class="card-tree">
+            <button type="button" class="branch-card" data-game="duelo-cartas" data-reward="15">
+              <strong>Duelo de Cartas</strong>
+              <small>Vitória: +15 créditos · Derrota: cobrança sem filtro</small>
+            </button>
+            <button type="button" class="branch-card" data-game="blefe-alto" data-reward="25">
+              <strong>Blefe de Alta Aposta</strong>
+              <small>Vitória: +25 créditos · Pressão na mesa</small>
+            </button>
+            <button type="button" class="branch-card" data-game="mesa-mestre" data-reward="40">
+              <strong>Mesa do Mestre</strong>
+              <small>Vitória: +40 créditos · Leitura fria</small>
+            </button>
+          </div>
+          <div class="table-result" id="table-result">
+            Escolha um ramo de cartas para disputar uma rodada.
+          </div>
+        </div>
+
+        <div class="drawer-foot">
+          <span id="logs-foot-text">logs.ai conectado ao histórico local.</span>
+          <button type="button" class="btn-dark" id="export-logs-btn">Exportar logs.ai</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const characters = {
+        gojo: {
+          id: 'gojo',
+          name: 'Gojo',
+          role: 'Domínio & Deboche',
+          desc: 'Cabelo branco espetado sem franja, máscara escura lisa, casaco gola alta e escolha livre de resposta.',
+          palette: { primary: '#38bdf8', secondary: '#0f172a', accent: '#bae6fd' },
+          moods: { idle: 'sorriso-debochado', care: 'acolhimento', taunt: 'provocação' },
+          arch: 'gojo'
+        },
+        sukuna: {
+          id: 'sukuna',
+          name: 'Sukuna',
+          role: 'Pressão & Domínio Absoluto',
+          desc: 'Cabelo rosado espetado com volume, marcas simétricas, kimono claro e postura dominante.',
+          palette: { primary: '#e11d48', secondary: '#1f0a12', accent: '#fda4af' },
+          moods: { idle: 'imponente', care: 'acolhimento', taunt: 'desprezo' },
+          arch: 'sukuna'
+        },
+        'pica-pau': {
+          id: 'pica-pau',
+          name: 'Pica-Pau',
+          role: 'Caos & Truques Rápidos',
+          desc: 'Topete vermelho alto e jogado pra trás, proporção ágil, bico amarelo marcante e humor imprevisível.',
+          palette: { primary: '#ef4444', secondary: '#172554', accent: '#fde047' },
+          moods: { idle: 'aprontando', care: 'acolhimento', taunt: 'risada' },
+          arch: 'pica-pau'
+        }
+      };
+
+      const rosterList = Object.values(characters);
+
+      const mapMarkers = [
+        { id: 'm-gojo', label: '01 · Mundo Gélido', x: 25, y: 31, charId: 'gojo' },
+        { id: 'm-sukuna', label: '02 · Terras Vulcânicas', x: 75, y: 31, charId: 'sukuna' },
+        { id: 'm-pica-pau', label: '03 · Bosque do Caos', x: 68, y: 63, charId: 'pica-pau' }
+      ];
+
+      const state = {
+        previewMarkerId: null,
+        activeMarkerId: 'm-gojo',
+        activeCharId: 'gojo',
+        mood: 'idle',
+        tick: 0,
+        credits: 0,
+        logs: []
+      };
+
+      const chatHistory = [];
+
+      const els = {
+        root: document.documentElement,
+        atlasRoot: document.getElementById('atlas-root'),
+        atlasCanvas: document.getElementById('atlas-canvas'),
+        cloudCanvas: document.getElementById('cloud-canvas'),
+        markersLayer: document.getElementById('markers-layer'),
+        previewFigure: document.getElementById('preview-figure'),
+        previewCanvas: document.getElementById('preview-canvas'),
+        stageCanvas: document.getElementById('stage-canvas'),
+        footerPrompt: document.getElementById('footer-prompt'),
+        enterBtn: document.getElementById('enter-world-btn'),
+        drawer: document.getElementById('realm-drawer'),
+        backBtn: document.getElementById('back-atlas-btn'),
+        drawerTitle: document.getElementById('drawer-title'),
+        rosterStrip: document.getElementById('roster-strip'),
+        heroName: document.getElementById('hero-title'),
+        heroMeta: document.getElementById('hero-meta'),
+        heroMood: document.getElementById('hero-mood'),
+        heroBio: document.getElementById('hero-bio'),
+        creditsVal: document.getElementById('credits-val'),
+        logsVal: document.getElementById('logs-val'),
+        logsFoot: document.getElementById('logs-foot-text'),
+        exportBtn: document.getElementById('export-logs-btn'),
+        chatList: document.getElementById('chat-list'),
+        chatForm: document.getElementById('chat-form'),
+        chatInput: document.getElementById('chat-input'),
+        tableResult: document.getElementById('table-result')
+      };
+
+      function syncHud() {
+        els.creditsVal.textContent = state.credits;
+        els.logsVal.textContent = `${state.logs.length} reg.`;
+        els.logsFoot.textContent = `logs.ai: ${state.logs.length} registros salvos.`;
+        try {
+          localStorage.setItem('nox_ai_state_v4', JSON.stringify({
+            credits: state.credits,
+            logs: state.logs
+          }));
+        } catch (_) {}
+      }
+
+      function recordLog(type, extra = {}) {
+        state.logs.push({
+          id: `log_${Date.now()}_${state.logs.length + 1}`,
+          time: new Date().toISOString(),
+          type,
+          markerId: state.activeMarkerId,
+          charId: state.activeCharId,
+          ...extra
+        });
+        syncHud();
+      }
+
+      try {
+        const saved = JSON.parse(localStorage.getItem('nox_ai_state_v4') || 'null');
+        if (saved) {
+          if (typeof saved.credits === 'number') state.credits = saved.credits;
+          if (Array.isArray(saved.logs)) state.logs = saved.logs;
+        }
+      } catch (_) {}
+      syncHud();
+
+      function drawCloud() {
+        const ctx = els.cloudCanvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, els.cloudCanvas.width, els.cloudCanvas.height);
+        const p = (x, y, w, h, c) => {
+          ctx.fillStyle = c;
+          ctx.fillRect(x, y, w, h);
+        };
+        p(10, 11, 68, 7, '#cbd5e1');
+        p(18, 6, 50, 6, '#e2e8f0');
+        p(30, 3, 26, 4, '#f8fafc');
+        p(12, 16, 64, 3, '#94a3b8');
+      }
+
+      function drawRichAtlas(frame = 0) {
+        const ctx = els.atlasCanvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        const w = els.atlasCanvas.width;
+        const h = els.atlasCanvas.height;
+
+        const px = (x, y, rw, rh, col) => {
+          ctx.fillStyle = col;
+          ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(rw), Math.ceil(rh));
+        };
+
+        const waveShift = Math.floor(Math.sin(frame * 0.14) * 3);
+        const lavaPulse = Math.floor(Math.sin(frame * 0.26) * 2);
+        const glint = frame % 12 < 6;
+
+        px(0, 0, w, h, '#0b253a');
+        for (let y = 0; y < h; y += 5) {
+          const row = ((y / 5) % 2 === 0 ? 1 : -1) * waveShift;
+          px(0, y, w, 2, (y / 5) % 2 === 0 ? '#0f324d' : '#081c2c');
+          if ((y / 5) % 4 === 0) {
+            px(18 + row, y + 1, 12, 1, glint ? '#7dd3fc' : '#38bdf8');
+            px(276 - row, y + 1, 14, 1, glint ? '#bae6fd' : '#38bdf8');
+          }
+        }
+
+        px(24, 152, 24, 12, '#65a30d');
+        px(26, 150, 20, 4, '#a3e635');
+        px(278, 172, 26, 14, '#15803d');
+        px(280, 170, 22, 4, '#4ade80');
+
+        px(34, 44, 252, 156, '#155e75');
+        px(40, 49, 240, 146, '#0e7490');
+        px(46, 53, 228, 138, '#eab308');
+
+        px(50, 56, 114, 56, '#93c5fd');
+        px(50, 56, 114, 7, '#e0f2fe');
+        const peaks = [
+          [66, 86, 22, true],
+          [94, 92, 28, true],
+          [124, 88, 22, true],
+          [150, 90, 18, false]
+        ];
+        peaks.forEach(([mx, my, mh, snow]) => {
+          for (let i = 0; i < mh; i++) {
+            const span = Math.floor((i / mh) * 14);
+            px(mx - span, my - mh + i, span, 1, snow && i < mh * 0.45 ? '#ffffff' : '#e2e8f0');
+            px(mx, my - mh + i, span + 1, 1, '#475569');
+          }
+        });
+
+        px(164, 56, 106, 58, '#7c2d12');
+        px(206, 56, 64, 58, '#9a3412');
+        for (let i = 0; i < 36; i++) {
+          const half = 6 + Math.floor((i / 36) * 20);
+          px(242 - half, 60 + i, half, 1, '#57534e');
+          px(242, 60 + i, half + 1, 1, '#1c1917');
+        }
+        px(239, 57 + lavaPulse, 6, 3, '#fef08a');
+        px(240, 60 + lavaPulse, 4, 11, '#f97316');
+        px(237, 71 + lavaPulse, 3, 9, '#ef4444');
+        px(244, 69 + lavaPulse, 2, 8, '#fb923c');
+
+        px(50, 112, 220, 44, '#3f6212');
+        px(50, 112, 220, 8, '#65a30d');
+        px(94, 92, 3, 28, '#d6b370');
+        px(94, 118, 62, 3, '#d6b370');
+        px(154, 118, 66, 3, '#d6b370');
+        px(124, 120, 3, 44, '#d6b370');
+        px(154, 112, 5, 14, '#38bdf8');
+        px(149, 126, 5, 14, '#7dd3fc');
+        px(154, 140, 5, 16, '#0284c7');
+        px(150, 156, 5, 24, '#38bdf8');
+
+        px(136, 94, 36, 20, '#cbd5e1');
+        px(132, 88, 8, 26, '#e2e8f0');
+        px(168, 88, 8, 26, '#e2e8f0');
+        px(148, 82, 12, 12, '#94a3b8');
+        px(131, 84, 10, 3, '#dc2626');
+        px(167, 84, 10, 3, '#dc2626');
+        px(147, 78, 14, 3, '#dc2626');
+
+        px(50, 156, 100, 32, '#ca8a04');
+        px(50, 156, 100, 6, '#fde047');
+        px(78, 168, 8, 8, '#a8a29e');
+        px(90, 170, 6, 6, '#78716c');
+        px(86, 166, 6, 2, '#d6d3d1');
+
+        px(159, 156, 111, 32, '#166534');
+        px(159, 156, 111, 6, '#22c55e');
+        const woods = [
+          [172, 164], [186, 168], [202, 163], [218, 169], [234, 164], [250, 168],
+          [178, 176], [196, 178], [214, 175], [232, 178], [252, 176]
+        ];
+        woods.forEach(([tx, ty]) => {
+          px(tx - 5, ty - 5, 10, 7, '#14532d');
+          px(tx - 3, ty - 7, 6, 2, '#4ade80');
+          px(tx - 1, ty + 2, 2, 3, '#78350f');
+        });
+
+        const sx = 274 + waveShift;
+        const sy = 124 + Math.floor(Math.cos(frame * 0.16) * 2);
+        px(sx, sy, 20, 5, '#78350f');
+        px(sx + 3, sy + 5, 14, 3, '#451a03');
+        px(sx + 9, sy - 15, 2, 15, '#f8fafc');
+        px(sx + 11, sy - 13, 8, 9, '#ffffff');
+        px(sx + 2, sy - 11, 7, 7, '#fef08a');
+      }
+
+      function drawCharSprite(canvas, charId, mood = 'idle') {
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const char = characters[charId] || characters.gojo;
+        const arch = char.arch;
+
+        const p = (x, y, w, h, col) => {
+          ctx.fillStyle = col;
+          ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(w), Math.ceil(h));
+        };
+
+        if (arch === 'gojo') {
+          p(14, 43, 20, 3, 'rgba(0, 0, 0, 0.55)');
+          p(10, 8, 28, 32, 'rgba(56, 189, 248, 0.12)');
+          p(18, 31, 5, 11, '#0f172a');
+          p(25, 31, 5, 11, '#0f172a');
+          p(19, 32, 2, 9, '#1e293b');
+          p(26, 32, 2, 9, '#1e293b');
+          p(17, 41, 6, 3, '#020617');
+          p(25, 41, 6, 3, '#020617');
+
+          p(15, 19, 18, 13, '#0f172a');
+          p(16, 20, 4, 11, '#1e293b');
+          p(28, 20, 4, 11, '#1e293b');
+          p(23, 19, 2, 13, '#475569');
+          p(18, 15, 12, 5, '#090d16');
+          p(19, 16, 10, 2, char.palette.primary);
+          p(12, 20, 3, 10, '#0f172a');
+          p(33, 20, 3, 10, '#0f172a');
+          p(12, 30, 3, 3, '#ffedd5');
+          p(33, 30, 3, 3, '#ffedd5');
+
+          // Rosto só com máscara escura (sem franja e sem olho por cima)
+          p(18, 9, 12, 8, '#ffedd5');
+          p(18, 15, 12, 2, '#fed7aa');
+          if (mood === 'care') {
+            p(22, 15, 4, 1, '#9a3412');
+          } else {
+            p(21, 15, 6, 1, '#7c2d12');
+            p(26, 14, 2, 1, '#7c2d12');
+          }
+          p(17, 11, 14, 3, '#05070d');
+          p(18, 11, 12, 1, '#1e293b');
+
+          // Cabelo branco espetado sem franja
+          p(18, 6, 12, 4, '#e2e8f0');
+          p(15, 5, 3, 3, '#cbd5e1');
+          p(16, 3, 3, 3, '#ffffff');
+          p(19, 2, 3, 5, '#ffffff');
+          p(23, 1, 3, 6, '#ffffff');
+          p(27, 2, 3, 5, '#ffffff');
+          p(30, 4, 3, 3, '#e2e8f0');
+          p(30, 6, 3, 2, '#cbd5e1');
+          return;
+        }
+
+        if (arch === 'sukuna') {
+          p(14, 43, 20, 3, 'rgba(0, 0, 0, 0.58)');
+          p(10, 8, 28, 32, 'rgba(225, 29, 72, 0.14)');
+          p(16, 31, 7, 11, '#18090e');
+          p(25, 31, 7, 11, '#18090e');
+          p(17, 32, 2, 9, '#3b0712');
+          p(26, 32, 2, 9, '#3b0712');
+          p(16, 41, 7, 3, '#451a03');
+          p(25, 41, 7, 3, '#451a03');
+
+          p(14, 18, 20, 13, '#f8fafc');
+          p(20, 18, 8, 8, '#fed7aa');
+          p(21, 20, 2, 1, '#18090e');
+          p(25, 20, 2, 1, '#18090e');
+          p(21, 23, 2, 1, '#18090e');
+          p(25, 23, 2, 1, '#18090e');
+          p(15, 28, 18, 3, '#18090e');
+          p(11, 19, 3, 9, '#e2e8f0');
+          p(34, 19, 3, 9, '#e2e8f0');
+
+          p(18, 9, 12, 8, '#fed7aa');
+          p(18, 11, 2, 1, '#18090e');
+          p(28, 11, 2, 1, '#18090e');
+          p(18, 14, 2, 1, '#18090e');
+          p(28, 14, 2, 1, '#18090e');
+          p(22, 9, 1, 2, '#18090e');
+          p(25, 9, 1, 2, '#18090e');
+          p(20, 12, 3, 1, '#e11d48');
+          p(25, 12, 3, 1, '#e11d48');
+          p(21, 15, 6, 1, '#881337');
+          p(26, 14, 2, 1, '#881337');
+
+          p(17, 5, 14, 5, '#f472b6');
+          p(18, 4, 12, 2, '#fbcfe8');
+          p(16, 3, 3, 3, '#f472b6');
+          p(19, 1, 3, 5, '#fbcfe8');
+          p(23, 1, 3, 5, '#f472b6');
+          p(27, 2, 3, 4, '#ec4899');
+          p(16, 7, 2, 3, '#db2777');
+          p(30, 7, 2, 3, '#db2777');
+          return;
+        }
+
+        // Pica-Pau compacto com topete vermelho alto jogado pra trás
+        p(16, 43, 16, 3, 'rgba(0, 0, 0, 0.55)');
+        p(14, 31, 5, 5, '#0f172a');
+        p(12, 35, 4, 3, '#1e293b');
+        p(21, 34, 2, 7, '#f59e0b');
+        p(26, 34, 2, 7, '#f59e0b');
+        p(18, 41, 6, 3, '#d97706');
+        p(25, 41, 6, 3, '#d97706');
+
+        p(19, 22, 10, 12, '#2563eb');
+        p(20, 23, 2, 10, '#3b82f6');
+        p(22, 23, 5, 10, '#f8fafc');
+        p(16, 23, 3, 6, '#1d4ed8');
+        p(29, 23, 3, 6, '#1d4ed8');
+        p(14, 28, 3, 3, '#ffffff');
+        p(31, 28, 3, 3, '#ffffff');
+
+        p(18, 12, 11, 10, '#2563eb');
+        p(22, 15, 7, 6, '#f8fafc');
+        p(29, 15, 9, 2, '#facc15');
+        p(29, 17, 7, 2, '#eab308');
+
+        p(22, 13, 3, 4, '#ffffff');
+        p(26, 13, 3, 4, '#ffffff');
+        p(23, 14, 2, 2, '#16a34a');
+        p(27, 14, 2, 2, '#16a34a');
+
+        p(10, 9, 8, 3, '#dc2626');
+        p(12, 6, 9, 4, '#ef4444');
+        p(15, 3, 8, 4, '#f87171');
+        p(18, 1, 6, 3, '#ef4444');
+        p(20, 7, 7, 5, '#dc2626');
+      }
+
+      function applyTheme(char) {
+        const p = char.palette || {};
+        els.root.style.setProperty('--theme-primary', p.primary || '#d97706');
+        els.root.style.setProperty('--theme-secondary', p.secondary || '#0f172a');
+        els.root.style.setProperty('--theme-accent', p.accent || '#fde047');
+      }
+
+      function setMood(moodKey) {
+        state.mood = moodKey;
+        const char = characters[state.activeCharId] || characters.gojo;
+        els.heroMood.textContent = (char.moods?.[moodKey] || moodKey).toUpperCase();
+        drawCharSprite(els.stageCanvas, state.activeCharId, moodKey);
+      }
+
+      function selectCharacter(charId, moodKey = 'idle') {
+        const char = characters[charId] || characters.gojo;
+        state.activeCharId = char.id;
+        applyTheme(char);
+
+        els.heroName.textContent = char.name;
+        els.heroMeta.textContent = `${char.role.toUpperCase()} · `;
+        els.heroBio.textContent = char.desc;
+        setMood(moodKey);
+
+        document.querySelectorAll('.roster-chip').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.char === char.id);
+        });
+
+        recordLog('select_character', { mood: moodKey });
+      }
+
+      function renderRoster() {
+        els.rosterStrip.innerHTML = rosterList
+          .map(
+            (c) => `
+            <button type="button" class="roster-chip ${c.id === state.activeCharId ? 'active' : ''}" data-char="${c.id}">
+              ${c.name}
+            </button>
+          `
+          )
+          .join('');
+
+        els.rosterStrip.querySelectorAll('.roster-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectCharacter(btn.dataset.char, 'idle');
+          });
+        });
+      }
+
+      function enterMarker(marker) {
+        if (!marker) return;
+        state.activeMarkerId = marker.id;
+        state.previewMarkerId = null;
+
+        els.atlasRoot.classList.remove('is-previewing');
+        els.atlasRoot.classList.add('in-world');
+        els.previewFigure.classList.remove('visible');
+        document.querySelectorAll('.realm-marker').forEach((n) => n.classList.remove('is-selected'));
+        els.enterBtn.disabled = true;
+
+        els.drawerTitle.textContent = `Território: ${marker.label}`;
+        els.drawer.classList.add('open');
+        els.drawer.setAttribute('aria-hidden', 'false');
+
+        selectCharacter(marker.charId || state.activeCharId, 'idle');
+        recordLog('enter_world', { label: marker.label });
+      }
+
+      function backToAtlas() {
+        els.drawer.classList.remove('open');
+        els.drawer.setAttribute('aria-hidden', 'true');
+        els.atlasRoot.classList.remove('in-world');
+        els.footerPrompt.innerHTML = 'Toque em uma ilha para <strong>pré-visualizar</strong>; toque novamente ou aperte <strong>Entrar no Mundo</strong>.';
+        recordLog('back_to_map');
+      }
+
+      function renderMarkers() {
+        els.markersLayer.innerHTML = mapMarkers
+          .map(
+            (m) => `
+            <button
+              type="button"
+              class="realm-marker"
+              style="left: ${m.x}%; top: ${m.y}%;"
+              data-marker="${m.id}"
+            >
+              <span class="marker-sigil"></span>
+              <span>${m.label}</span>
+            </button>
+          `
+          )
+          .join('');
+
+        els.markersLayer.querySelectorAll('.realm-marker').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const marker = mapMarkers.find((s) => s.id === btn.dataset.marker);
+            if (!marker) return;
+            const alreadyPreview = state.previewMarkerId === marker.id;
+
+            if (!alreadyPreview) {
+              state.previewMarkerId = marker.id;
+              state.activeCharId = marker.charId || 'gojo';
+              applyTheme(characters[state.activeCharId] || characters.gojo);
+
+              els.atlasRoot.classList.add('is-previewing');
+              document.querySelectorAll('.realm-marker').forEach((n) => n.classList.remove('is-selected'));
+              btn.classList.add('is-selected');
+
+              drawCharSprite(els.previewCanvas, state.activeCharId, 'idle');
+              els.previewFigure.style.left = `${marker.x}%`;
+              els.previewFigure.style.top = `${marker.y}%`;
+              els.previewFigure.classList.add('visible');
+
+              els.footerPrompt.innerHTML = `Prévia: <strong>${marker.label}</strong>. Toque de novo ou aperte <strong>Entrar no Mundo</strong>.`;
+              els.enterBtn.disabled = false;
+              recordLog('preview_marker', { label: marker.label });
+            } else {
+              enterMarker(marker);
+            }
+          });
+        });
+      }
+
+      els.enterBtn.addEventListener('click', () => {
+        if (!state.previewMarkerId) return;
+        const marker = mapMarkers.find((s) => s.id === state.previewMarkerId);
+        enterMarker(marker);
+      });
+
+      els.backBtn.addEventListener('click', backToAtlas);
+
+      document.querySelectorAll('.sub-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.pane;
+          document.querySelectorAll('.sub-tab').forEach((t) => t.classList.remove('active'));
+          document.querySelectorAll('.sub-pane').forEach((p) => p.classList.remove('active'));
+          tab.classList.add('active');
+          document.getElementById(target).classList.add('active');
+        });
+      });
+
+      function appendBubble(author, text, kind = 'char') {
+        const div = document.createElement('div');
+        div.className = `bubble-row bubble-${kind}`;
+        div.innerHTML = `<strong>${author}:</strong> ${text}`;
+        els.chatList.appendChild(div);
+        els.chatList.scrollTop = els.chatList.scrollHeight;
+      }
+
+      function detectMood(msg) {
+        const low = msg.toLowerCase();
+        const painWords = [
+          'sofrer', 'sofrendo', 'dor', 'triste', 'cansado', 'cansada',
+          'ansiedade', 'medo', 'sozinho', 'sozinha', 'mal', 'desespero',
+          'me matar', 'quero morrer', 'sem saída', 'acabar com tudo'
+        ];
+        if (painWords.some((w) => low.includes(w))) return 'care';
+
+        const goodWords = [
+          'feliz', 'consegui', 'vitória', 'ganhei', 'mandou bem',
+          'da hora', 'top', 'boa', 'alegria', 'comemorar', 'orgulho'
+        ];
+        if (goodWords.some((w) => low.includes(w))) return 'idle';
+        return 'taunt';
+      }
+
+      function fallbackReply(char, msg) {
+        const low = msg.toLowerCase();
+        const painWords = [
+          'sofrer', 'sofrendo', 'dor', 'triste', 'cansado', 'cansada',
+          'ansiedade', 'medo', 'sozinho', 'sozinha', 'mal', 'desespero',
+          'me matar', 'quero morrer', 'sem saída', 'acabar com tudo'
+        ];
+        if (painWords.some((w) => low.includes(w))) {
+          return 'Ei, desacelera um pouco e respira comigo. Quando aperta de verdade, você não precisa carregar isso sozinho agora. Se quiser falar aqui sem pressa, eu tô aqui — e se estiver pesado demais, falar com alguém de confiança ou ligar no 188 (CVV) também ajuda demais.';
+        }
+
+        const goodWords = [
+          'feliz', 'consegui', 'vitória', 'ganhei', 'mandou bem',
+          'da hora', 'top', 'boa', 'alegria', 'comemorar', 'orgulho'
+        ];
+        if (goodWords.some((w) => low.includes(w))) {
+          if (char.id === 'gojo') return 'Aí sim! Mandou bem demais — quando o lance encaixa assim, dá gosto. Como você quer curtir essa vitória?';
+          if (char.id === 'sukuna') return 'Hm... um resultado aceitável. Curte o momento, mas não baixa a guarda.';
+          return 'Hehehe! Aí virou festa na ilha! Mas fica esperto que o próximo passo vem cheio de surpresa!';
+        }
+
+        if (char.id === 'gojo') return 'Relaxa, o espaço aqui é amplo. Eu escolho agora ir direto ao ponto — o que tá pegando?';
+        if (char.id === 'sukuna') return 'Fala logo. Eu decido como responder sem rodeios — mostra onde tá a tua vontade.';
+        return 'Opa, quem soltou essa faísca na ilha? Eu escolho o rumo da prosa — solta a ideia!';
+      }
+
+      els.chatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = els.chatInput.value.trim();
+        if (!text) return;
+
+        const char = characters[state.activeCharId] || characters.gojo;
+        const activeMarker = mapMarkers.find((s) => s.id === state.activeMarkerId) || mapMarkers[0];
+        const nextMood = detectMood(text);
+        setMood(nextMood);
+
+        appendBubble('Você', text, 'user');
+        els.chatInput.value = '';
+        chatHistory.push({ role: 'user', text });
+
+        let reply = '';
+        let modeUsed = 'local-fallback';
+
+        try {
+          const res = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: text,
+              charId: char.id,
+              charName: char.name,
+              charRole: char.role,
+              worldLabel: activeMarker.label,
+              mood: nextMood,
+              history: chatHistory.slice(-6)
+            })
+          });
+
+          if (res.ok) {
+            const data = await res.json();
+            if (data && typeof data.reply === 'string' && data.reply.trim()) {
+              reply = data.reply.trim();
+              modeUsed = data.source || 'api';
+            }
+          }
+        } catch (_) {}
+
+        if (!reply) {
+          reply = fallbackReply(char, text);
+        }
+
+        chatHistory.push({ role: 'model', text: reply });
+        appendBubble(char.name, reply, 'char');
+        recordLog('chat_turn', { userText: text, reply, modeUsed });
+      });
+
+      document.querySelectorAll('.branch-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const game = btn.dataset.game;
+          const reward = Number(btn.dataset.reward) || 15;
+          const char = characters[state.activeCharId] || characters.gojo;
+          const won = Math.random() >= 0.48;
+
+          if (won) {
+            setMood('idle');
+            state.credits += reward;
+            syncHud();
+            els.tableResult.innerHTML = `<strong>Vitória em ${game}!</strong> +${reward} créditos.<br /><em>${char.name}:</em> "Boa leitura. Você levou os créditos dessa rodada."`;
+          } else {
+            setMood('taunt');
+            const harsh =
+              char.id === 'sukuna'
+                ? 'Vacilou na hora decisiva. Fraqueza na mesa não ganha crédito.'
+                : char.id === 'gojo'
+                ? 'Errou feio a leitura! Achei que ia dar mais trabalho — zero crédito.'
+                : 'Caiu no truque na hora! Na derrota não tem desconto: zero crédito e muita risada!';
+            els.tableResult.innerHTML = `<strong>Derrota em ${game}.</strong> +0 créditos.<br /><em>${char.name}:</em> "${harsh}"`;
+          }
+
+          recordLog('game_round', { game, won, credits: state.credits });
+        });
+      });
+
+      els.exportBtn.addEventListener('click', () => {
+        const blob = new Blob(
+          [JSON.stringify({ credits: state.credits, logs: state.logs }, null, 2)],
+          { type: 'application/json' }
+        );
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'nox-ai-logs.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      drawCloud();
+      renderMarkers();
+      renderRoster();
+      selectCharacter('gojo', 'idle');
+
+      setInterval(() => {
+        state.tick += 1;
+        drawRichAtlas(state.tick);
+      }, 140);
+      drawRichAtlas(0);
+    })();
+  </script>
+</body>
+</html>
